@@ -1,0 +1,219 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function incoming() { return request.resource.data; }
+    function existing() { return resource.data; }
+    function isSignedIn() { return request.auth != null; }
+    function isVerified() { return isSignedIn() && request.auth.token.email_verified == true; }
+    function isOwner(uid) { return isSignedIn() && request.auth.uid == uid; }
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+    function isAdmin() {
+      return isVerified() && (
+        request.auth.token.email == 'earningmoony@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // Validation blueprints
+    function isValidUser(data) {
+      return data.userId is string && isValidId(data.userId)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80
+        && (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500))
+        && data.referralCode is string && data.referralCode.size() >= 3 && data.referralCode.size() <= 32
+        && data.referralCode.matches('^[a-zA-Z0-9_\\-]+$')
+        && data.totalPlays is int && data.totalPlays >= 0 && data.totalPlays <= 10000000
+        && data.totalWins is int && data.totalWins >= 0 && data.totalWins <= 10000000
+        && data.bestStreak is int && data.bestStreak >= 0 && data.bestStreak <= 1000000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGame(data) {
+      return data.slug is string && data.slug.size() >= 2 && data.slug.size() <= 64
+        && data.slug.matches('^[a-z0-9\\-]+$')
+        && data.title is string && data.title.size() >= 2 && data.title.size() <= 80
+        && data.tagline is string && data.tagline.size() >= 2 && data.tagline.size() <= 180
+        && data.category is string && data.category in ['Trending', 'Arcade', 'Puzzle', 'Reflex', 'Multiplayer-Lite']
+        && data.thumbnail is string && data.thumbnail.size() <= 500
+        && data.entryUrl is string && data.entryUrl.size() <= 500
+        && (!('builtInKey' in data) || (data.builtInKey is string && data.builtInKey.size() <= 64))
+        && data.orientation is string && data.orientation in ['landscape', 'portrait']
+        && data.featured is bool
+        && data.trending is bool
+        && data.published is bool
+        && data.playCount is int && data.playCount >= 0 && data.playCount <= 1000000000
+        && data.winRate is number && data.winRate >= 0 && data.winRate <= 100
+        && data.bestScore is int && data.bestScore >= 0 && data.bestScore <= 1000000000
+        && data.ownerId is string && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidScore(data) {
+      return data.gameSlug is string && data.gameSlug.size() >= 2 && data.gameSlug.size() <= 64
+        && data.gameSlug.matches('^[a-z0-9\\-]+$')
+        && data.gameTitle is string && data.gameTitle.size() >= 2 && data.gameTitle.size() <= 80
+        && data.userId is string && isValidId(data.userId)
+        && data.playerName is string && data.playerName.size() >= 1 && data.playerName.size() <= 60
+        && data.score is int && data.score >= 0 && data.score <= 1000000000
+        && data.win is bool
+        && data.winRate is number && data.winRate >= 0 && data.winRate <= 100
+        && data.streak is int && data.streak >= 0 && data.streak <= 1000000
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 32))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidPortalAdConfig(data) {
+      return data.topLeaderboardEnabled is bool
+        && data.inFeedBannerEnabled is bool
+        && data.sidebarUnitEnabled is bool
+        && data.preGameInterstitialEnabled is bool
+        && data.publisherId is string && data.publisherId.size() <= 120
+        && data.topSlotId is string && data.topSlotId.size() <= 120
+        && data.bannerSlotId is string && data.bannerSlotId.size() <= 120
+        && data.sidebarSlotId is string && data.sidebarSlotId.size() <= 120
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidResearchReport(data) {
+      return data.ownerId is string && isValidId(data.ownerId)
+        && data.topic is string && data.topic.size() >= 2 && data.topic.size() <= 240
+        && data.status is string && data.status in ['in_progress', 'completed', 'failed']
+        && data.summary is string && data.summary.size() <= 40000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStudioAsset(data) {
+      return data.ownerId is string && isValidId(data.ownerId)
+        && data.assetType is string && data.assetType in ['layered_svg', 'video_trailer']
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 100
+        && data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 600
+        && data.aspectRatio is string && data.aspectRatio.size() >= 1 && data.aspectRatio.size() <= 16
+        && data.createdAt is timestamp;
+    }
+
+    // Admin registry (read own only, no client writes)
+    match /admins/{uid} {
+      allow get: if isValidId(uid) && isOwner(uid);
+      allow list, write: if false;
+    }
+
+    // Private player profiles (PII isolated)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.userId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(userId) && isOwner(userId)
+        && isValidUser(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().keys().hasAll(['userId', 'email', 'displayName', 'referralCode', 'totalPlays', 'totalWins', 'bestStreak', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['userId', 'email', 'displayName', 'photoURL', 'referralCode', 'totalPlays', 'totalWins', 'bestStreak', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(userId) && isValidUser(incoming()) && (
+        isAdmin() || (
+          isOwner(userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'totalPlays', 'totalWins', 'bestStreak', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Public game catalog (admin-managed)
+    match /games/{gameId} {
+      allow get: if isValidId(gameId) && (resource.data.published == true || isAdmin());
+      allow list: if resource.data.published == true || isAdmin();
+      allow create: if isAdmin() && isValidId(gameId) && isValidGame(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['slug', 'title', 'tagline', 'category', 'thumbnail', 'entryUrl', 'orientation', 'featured', 'trending', 'published', 'playCount', 'winRate', 'bestScore', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['slug', 'title', 'tagline', 'category', 'thumbnail', 'entryUrl', 'builtInKey', 'orientation', 'featured', 'trending', 'published', 'playCount', 'winRate', 'bestScore', 'ownerId', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(gameId) && isValidGame(incoming()) && (
+        (isAdmin()
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'tagline', 'category', 'thumbnail', 'entryUrl', 'builtInKey', 'orientation', 'featured', 'trending', 'published', 'playCount', 'winRate', 'bestScore', 'updatedAt']))
+      );
+      allow delete: if isValidId(gameId) && isAdmin();
+    }
+
+    // Public leaderboards (zero PII)
+    match /scores/{scoreId} {
+      allow get: if isValidId(scoreId);
+      allow list: if resource.data.score >= 0;
+      allow create: if isVerified() && isValidId(scoreId) && isValidScore(incoming())
+        && incoming().userId == request.auth.uid
+        && incoming().keys().hasAll(['gameSlug', 'gameTitle', 'userId', 'playerName', 'score', 'win', 'winRate', 'streak', 'createdAt'])
+        && incoming().keys().hasOnly(['gameSlug', 'gameTitle', 'userId', 'playerName', 'score', 'win', 'winRate', 'streak', 'referralCode', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(scoreId) && (isOwner(existing().userId) || isAdmin());
+    }
+
+    // Policy-safe ad slot config
+    match /portalSettings/{settingId} {
+      allow get: if isValidId(settingId) && settingId == 'ad_config';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(settingId) && settingId == 'ad_config'
+        && isValidPortalAdConfig(incoming())
+        && incoming().keys().hasAll(['topLeaderboardEnabled', 'inFeedBannerEnabled', 'sidebarUnitEnabled', 'preGameInterstitialEnabled', 'publisherId', 'topSlotId', 'bannerSlotId', 'sidebarSlotId', 'updatedAt'])
+        && incoming().keys().hasOnly(['topLeaderboardEnabled', 'inFeedBannerEnabled', 'sidebarUnitEnabled', 'preGameInterstitialEnabled', 'publisherId', 'topSlotId', 'bannerSlotId', 'sidebarSlotId', 'updatedAt'])
+        && incoming().updatedAt == request.time;
+      allow update: if isAdmin() && isValidId(settingId) && settingId == 'ad_config'
+        && isValidPortalAdConfig(incoming())
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['topLeaderboardEnabled', 'inFeedBannerEnabled', 'sidebarUnitEnabled', 'preGameInterstitialEnabled', 'publisherId', 'topSlotId', 'bannerSlotId', 'sidebarSlotId', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // Private deep research reports
+    match /researchReports/{reportId} {
+      allow get: if isValidId(reportId) && (isOwner(resource.data.ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(reportId) && isValidResearchReport(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'topic', 'status', 'summary', 'createdAt', 'updatedAt'])
+        && incoming().keys().hasOnly(['ownerId', 'topic', 'status', 'summary', 'createdAt', 'updatedAt'])
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified() && isValidId(reportId) && isValidResearchReport(incoming()) && (
+        isAdmin() || (
+          isOwner(existing().ownerId)
+          && existing().status == 'in_progress'
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'summary', 'updatedAt'])
+        )
+      );
+      allow delete: if isValidId(reportId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+
+    // Private creative studio asset metadata
+    match /studioAssets/{assetId} {
+      allow get: if isValidId(assetId) && (isOwner(resource.data.ownerId) || isAdmin());
+      allow list: if isSignedIn() && (resource.data.ownerId == request.auth.uid || isAdmin());
+      allow create: if isVerified() && isValidId(assetId) && isValidStudioAsset(incoming())
+        && incoming().ownerId == request.auth.uid
+        && incoming().keys().hasAll(['ownerId', 'assetType', 'title', 'prompt', 'aspectRatio', 'createdAt'])
+        && incoming().keys().hasOnly(['ownerId', 'assetType', 'title', 'prompt', 'aspectRatio', 'createdAt'])
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isValidId(assetId) && (isOwner(existing().ownerId) || isAdmin());
+    }
+  }
+}

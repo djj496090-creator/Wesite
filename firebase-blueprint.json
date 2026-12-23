@@ -1,0 +1,263 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated player profile storing stats and referral identifier.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "referralCode": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "totalPlays": {
+          "type": "integer"
+        },
+        "totalWins": {
+          "type": "integer"
+        },
+        "bestStreak": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "email", "displayName", "referralCode", "totalPlays", "totalWins", "bestStreak", "createdAt", "updatedAt"]
+    },
+    "GameEntry": {
+      "title": "GameEntry",
+      "description": "Published HTML5 game metadata in the portal registry.",
+      "type": "object",
+      "properties": {
+        "slug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "tagline": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 180
+        },
+        "category": {
+          "type": "string",
+          "enum": ["Trending", "Arcade", "Puzzle", "Reflex", "Multiplayer-Lite"]
+        },
+        "thumbnail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "entryUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "builtInKey": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "orientation": {
+          "type": "string",
+          "enum": ["landscape", "portrait"]
+        },
+        "featured": {
+          "type": "boolean"
+        },
+        "trending": {
+          "type": "boolean"
+        },
+        "published": {
+          "type": "boolean"
+        },
+        "playCount": {
+          "type": "integer"
+        },
+        "winRate": {
+          "type": "number"
+        },
+        "bestScore": {
+          "type": "integer"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["slug", "title", "tagline", "category", "thumbnail", "entryUrl", "orientation", "featured", "trending", "published", "playCount", "winRate", "bestScore", "ownerId", "createdAt", "updatedAt"]
+    },
+    "ScoreRecord": {
+      "title": "ScoreRecord",
+      "description": "Public leaderboard entry without PII (no emails).",
+      "type": "object",
+      "properties": {
+        "gameSlug": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 64,
+          "pattern": "^[a-z0-9\\-]+$"
+        },
+        "gameTitle": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "userId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "playerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "score": {
+          "type": "integer"
+        },
+        "win": {
+          "type": "boolean"
+        },
+        "winRate": {
+          "type": "number"
+        },
+        "streak": {
+          "type": "integer"
+        },
+        "referralCode": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["gameSlug", "gameTitle", "userId", "playerName", "score", "win", "winRate", "streak", "createdAt"]
+    },
+    "PortalAdConfig": {
+      "title": "PortalAdConfig",
+      "description": "Policy-safe ad slot visibility and script ID configuration.",
+      "type": "object",
+      "properties": {
+        "topLeaderboardEnabled": { "type": "boolean" },
+        "inFeedBannerEnabled": { "type": "boolean" },
+        "sidebarUnitEnabled": { "type": "boolean" },
+        "preGameInterstitialEnabled": { "type": "boolean" },
+        "publisherId": { "type": "string", "maxLength": 120 },
+        "topSlotId": { "type": "string", "maxLength": 120 },
+        "bannerSlotId": { "type": "string", "maxLength": 120 },
+        "sidebarSlotId": { "type": "string", "maxLength": 120 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["topLeaderboardEnabled", "inFeedBannerEnabled", "sidebarUnitEnabled", "preGameInterstitialEnabled", "publisherId", "topSlotId", "bannerSlotId", "sidebarSlotId", "updatedAt"]
+    },
+    "ResearchReport": {
+      "title": "ResearchReport",
+      "description": "Saved deep research summary scoped strictly to owner.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "topic": { "type": "string", "minLength": 2, "maxLength": 240 },
+        "status": { "type": "string", "enum": ["in_progress", "completed", "failed"] },
+        "summary": { "type": "string", "maxLength": 40000 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "topic", "status", "summary", "createdAt", "updatedAt"]
+    },
+    "StudioAsset": {
+      "title": "StudioAsset",
+      "description": "Saved creative studio asset metadata (no raw binary blobs).",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "assetType": { "type": "string", "enum": ["layered_svg", "video_trailer"] },
+        "title": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "prompt": { "type": "string", "minLength": 1, "maxLength": 600 },
+        "aspectRatio": { "type": "string", "maxLength": 16 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["ownerId", "assetType", "title", "prompt", "aspectRatio", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private player profile documents readable only by owner or admin."
+    },
+    "/games/{gameId}": {
+      "schema": { "$ref": "#/entities/GameEntry" },
+      "description": "Public HTML5 game catalog managed by verified admins."
+    },
+    "/scores/{scoreId}": {
+      "schema": { "$ref": "#/entities/ScoreRecord" },
+      "description": "Public leaderboard entries containing no PII."
+    },
+    "/portalSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/PortalAdConfig" },
+      "description": "Portal ad slot configuration readable publicly and editable by admins."
+    },
+    "/researchReports/{reportId}": {
+      "schema": { "$ref": "#/entities/ResearchReport" },
+      "description": "Private deep research reports scoped to owner."
+    },
+    "/studioAssets/{assetId}": {
+      "schema": { "$ref": "#/entities/StudioAsset" },
+      "description": "Private creative studio metadata records scoped to owner."
+    }
+  }
+}

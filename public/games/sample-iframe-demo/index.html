@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Timing Gate — HTML5 Bridge Demo</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #07090d;
+      color: #f0f4f8;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      gap: 20px;
+      padding: 20px;
+      user-select: none;
+    }
+    .track {
+      position: relative;
+      width: min(440px, 90vw);
+      height: 54px;
+      border-radius: 12px;
+      background: #0e1218;
+      border: 1px solid rgba(255,255,255,0.12);
+      overflow: hidden;
+    }
+    .zone {
+      position: absolute;
+      top: 0; bottom: 0;
+      width: 22%;
+      left: 39%;
+      background: rgba(163, 230, 53, 0.24);
+      border-left: 2px solid #a3e635;
+      border-right: 2px solid #a3e635;
+    }
+    .cursor {
+      position: absolute;
+      top: 4px; bottom: 4px;
+      width: 10px;
+      border-radius: 4px;
+      background: #22d3ee;
+      box-shadow: 0 0 12px #22d3ee;
+    }
+    .score { font-size: 32px; font-weight: 700; font-variant-numeric: tabular-nums; }
+    button {
+      padding: 12px 28px;
+      border-radius: 10px;
+      border: none;
+      background: #a3e635;
+      color: #07090d;
+      font-weight: 700;
+      font-size: 15px;
+      cursor: pointer;
+    }
+    button:active { transform: scale(0.97); }
+    .meta { font-size: 13px; color: #94a3b8; }
+  </style>
+</head>
+<body>
+  <div class="meta">Standalone HTML5 postMessage Bridge Demo</div>
+  <div class="score" id="score">0</div>
+  <div class="track">
+    <div class="zone" id="zone"></div>
+    <div class="cursor" id="cursor"></div>
+  </div>
+  <button id="hitBtn">Lock Signal (Space)</button>
+  <div class="meta" id="status">Streak: 0 · 3 misses ends round</div>
+  <script>
+    let pos = 0, dir = 1, speed = 1.4, score = 0, streak = 0, misses = 0;
+    let zoneLeft = 39, zoneWidth = 22;
+    const cursorEl = document.getElementById('cursor');
+    const zoneEl = document.getElementById('zone');
+    const scoreEl = document.getElementById('score');
+    const statusEl = document.getElementById('status');
+    const post = (payload) => window.parent?.postMessage(payload, '*');
+
+    function randomizeZone() {
+      zoneWidth = Math.max(11, 24 - streak * 1.4);
+      zoneLeft = 10 + Math.random() * (80 - zoneWidth);
+      zoneEl.style.left = zoneLeft + '%';
+      zoneEl.style.width = zoneWidth + '%';
+    }
+
+    function attempt() {
+      const hit = pos >= zoneLeft - 1 && pos <= zoneLeft + zoneWidth + 1;
+      if (hit) {
+        streak += 1;
+        score += 100 + streak * 35;
+        speed = Math.min(3.6, 1.4 + streak * 0.16);
+        post({ type: 'SCORE_UPDATE', score, streak });
+        randomizeZone();
+      } else {
+        misses += 1;
+        streak = 0;
+        if (misses >= 3) {
+          post({ type: 'WIN_RESULT', won: score >= 600, score, streak });
+          post({ type: 'GAME_OVER', score, won: score >= 600, streak });
+          score = 0; streak = 0; misses = 0; speed = 1.4;
+          randomizeZone();
+        }
+      }
+      scoreEl.textContent = String(score);
+      statusEl.textContent = `Streak: ${streak} · Misses: ${misses}/3`;
+    }
+
+    document.getElementById('hitBtn').addEventListener('click', attempt);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') { e.preventDefault(); attempt(); }
+    });
+
+    let last = performance.now();
+    function tick(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+      pos += dir * speed * 60 * dt;
+      if (pos >= 98) { pos = 98; dir = -1; }
+      if (pos <= 0) { pos = 0; dir = 1; }
+      cursorEl.style.left = pos + '%';
+      requestAnimationFrame(tick);
+    }
+    randomizeZone();
+    requestAnimationFrame(tick);
+  </script>
+</body>
+</html>

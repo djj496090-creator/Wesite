@@ -1,0 +1,6 @@
+{
+  "name": "Obsidian Arcade",
+  "description": "Modern viral-ready HTML5 gaming portal with instant play games, canvas score cards, live leaderboards, creator publishing, and AI asset studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
